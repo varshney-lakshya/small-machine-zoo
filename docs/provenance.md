@@ -212,3 +212,16 @@ paths. The verification script checks the copied specification and universality
 definitions for agreement, builds the selected proof roots, and audits their
 axiom dependencies. See [verification.md](verification.md) for the commands and
 scope of these checks.
+
+## Update of 2026-12-27: four states and two symbols
+
+This update adds 14 modules to `legacy/small-urtm/lean-meta/URTMMeta`
+(`Annot`, `Canon42`, `Code42`, `Cover42`, `Drift`, `Enum42`, `GPack`, `Ghost`,
+`Refine`, `Strata`, `Sym42`, `TPack`, `Transfer`, `Weighted`), unchanged from
+development revision `b909ac3e`, the generator and the search programs
+`tools/lb42/cover` and `tools/lb42/nfa`, and the two programs `ghost_cert.py`
+and `annot_cert.py` of `tools/lb42`, from the same revision. The README of the
+generator and `docs/four-state-two-symbol-proof.md` were written for this
+package. The generated modules are attached to the release
+`urtm42-2026-12-27`. The verification targets and `source-manifest.json` are
+unchanged.

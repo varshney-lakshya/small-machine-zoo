@@ -73,12 +73,23 @@ not in the paper. They are listed with their Lean names and their scope in
   machine that no two-state RTM simulates, and nonexistence of weakly universal
   two-state RTMs on periodic backgrounds when halting ends a computation.
 
-None of these is a claim of minimality over all URTMs. Whether a four-state,
-two-symbol URTM exists remains open;
-[docs/four-state-two-symbol-map.md](docs/four-state-two-symbol-map.md) records
-which classes of such tables are excluded by the theorems of this package
-(1,830,816 of 2,071,479 classes) and what is known by computation about the
-others.
+None of these is a claim of minimality over all URTMs.
+
+## Four states and two symbols (added 2026-12-27)
+
+No deterministic reversible Turing machine with at most four states and two
+symbols is universal in the sense of `IsUTMStrict`
+(`URTM.Cover.Top.no_URTM42_all`). The theorem does not cover the weaker
+predicate `IsUTM`.
+
+The statement, the proof, and the build instructions are in
+[docs/four-state-two-symbol-proof.md](docs/four-state-two-symbol-proof.md).
+The general theorems are in the Git tree; the generated modules with the
+certificates are attached to the
+[release urtm42-2026-12-27](https://github.com/yokoyama-lab/small-machine-zoo/releases/tag/urtm42-2026-12-27).
+An earlier note,
+[docs/four-state-two-symbol-map.md](docs/four-state-two-symbol-map.md), records
+which classes of these tables are excluded by simpler theorems.
 
 Lean checks the formal theorems relative to the definitions. This does not
 establish that the definitions faithfully capture Morita's definitions, in
@@ -115,6 +126,7 @@ published trace checks. It is a substantial build; see the
 | `lean/UTM/` | Simulation proofs for seven small universal Turing machines of the literature (not reversible) |
 | `results/`, `autoresearch/frontier/search_lib/records/` | Construction parameters used by the generators |
 | `tools/lb42/`, `tests/`, `results/lb42-one-sided-2026-11-12/` | Census and classification of four-state, two-symbol tables (computation, not Lean) |
+| `tools/lb42/cover/`, `tools/lb42/nfa/` | Generator and certificate search for the proof on four states and two symbols |
 | `paper/` | Short and extended manuscript sources and PDFs |
 | `tables/` | Plain-text quintuple tables of the seven new URTMs of the paper and of the machines obtained later |
 
@@ -129,7 +141,7 @@ points listed under "Current record points", the 14 machines of `FinalAgree.dims
 
 Morita's original machine descriptions are fetched from their public source,
 checked against a fixed SHA-256, and regenerated locally. Original data,
-generated tables, build caches, private work records, and conversation logs are
+generated tables of his machines, build caches, private work records, and conversation logs are
 not included. This is a source snapshot with a fresh Git history.
 
 ## Provenance and license

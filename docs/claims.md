@@ -110,7 +110,8 @@ minimality.
 The following theorems were proved in the development repository and were not
 part of earlier snapshots. Their modules are built and audited by the same
 verification script. Each item states its scope; none of them is a claim of
-minimality over all URTMs, and none settles the four-state, two-symbol case.
+minimality over all URTMs, and none of them alone settles the four-state,
+two-symbol case (see "Four states and two symbols" below).
 
 ### Existence: intermediate points
 
@@ -192,8 +193,8 @@ the parent, block conversions, and other parents are outside the family.
 
 The conditions of the third row allow any number of exits to halting
 pseudo-states. These theorems were proved as parts of a case analysis of
-four-state, two-symbol tables. That analysis is not complete, and this
-snapshot makes no claim about four states and two symbols as a whole.
+four-state, two-symbol tables. That analysis was not completed; the case is
+settled by a different proof (see "Four states and two symbols" below).
 [four-state-two-symbol-map.md](four-state-two-symbol-map.md) counts the
 classes of tables to which each theorem applies and records what is known by
 computation about the others; the counts are computations, not Lean theorems.
@@ -310,6 +311,17 @@ left and right only, the blank initial tape, and halting by an undefined
 transition counted as one step. Zero-shift quintuples, other halting
 conventions, other initial tapes, and tables with a choice among applicable
 quintuples other than the first one in the list are outside the statement.
+
+## Four states and two symbols (added 2026-12-27)
+
+| Claim | Lean identifier |
+|---|---|
+| A deterministic and reversible table with at most four source states and two symbols does not satisfy `IsUTMStrict` | `URTM.Cover.Top.no_URTM42_all` in `URTMMeta/Cx/Top.lean` (in the release archive) |
+| The same, from a cover of all normal forms and the decidability of halting for a list of exceptions | `URTM.Cover.no_URTM42_of_cov0` in [Enum42.lean](../legacy/small-urtm/lean-meta/URTMMeta/Enum42.lean) |
+| A table with a valid certificate does not satisfy `IsUTMStrict` | `URTM.Ghost.no_URTMStrict_gcert` in [Ghost.lean](../legacy/small-urtm/lean-meta/URTMMeta/Ghost.lean), `URTM.Annot.no_URTMStrict_ncert` in [Annot.lean](../legacy/small-urtm/lean-meta/URTMMeta/Annot.lean) |
+
+These modules are not built by `tools/verify.py`. See
+[four-state-two-symbol-proof.md](four-state-two-symbol-proof.md).
 
 ## Statements without a Lean theorem in this repository
 

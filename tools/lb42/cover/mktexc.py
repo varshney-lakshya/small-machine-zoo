@@ -1,0 +1,145 @@
+"""mktexc.py -- Lean modules with decidability of halting for single codes from large T33/T34 certificates, in the
+tree-packed form `TCert` of TPack.lean (generator only; the Lean kernel checks every certificate).
+
+  mktexc.py OUTDIR MODPREFIX CLOSED.txt TABLE.txt BASE CODE [CODE ...]
+
+TABLE.txt has lines "CODE PATH [m|-] [PERM]" (as written by mktable.py; PATH relative to BASE).  For each CODE with a
+row whose certificate passes ghost_cert.valid, OUTDIR/T<code>/ (C.lean, B<k>.lean, J.lean) gets
+  theorem URTM.Cover.Exc.d<code> : DecOn 1 (tableOf <the 8 fields of the code>)
+OUTDIR/All.lean imports them all, and the codes are written to CLOSED.txt.
+"""
+import os
+import sys
+
+sys.set_int_max_str_digits(0)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.environ.get('LB42TOOLS', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')))
+import ghost_cert as G  # noqa: E402
+import mkcover as K  # noqa: E402
+
+CH = 16
+CELLS = 96
+PER = 12    # strips per module (bounds the memory of one Lean process)
+
+
+def tree(vals, b):
+    """the chunks of CH values, packed b bits each, as a tree read by BT.get (low bit first: even -> left)"""
+    chunks = []
+    for i in range(0, max(len(vals), 1), CH):
+        x = 0
+        for j, v in enumerate(vals[i:i + CH]):
+            assert 0 <= v < (1 << b)
+            x |= v << (b * j)
+        chunks.append(x)
+
+    def build(items):
+        if len(items) <= 1:
+            return '.leaf %d' % (items[0] if items else 0)
+        return '.node (%s) (%s)' % (build(items[0::2]), build(items[1::2]))
+
+    def get(items, i):   # the same walk as BT.get, on the list
+        while len(items) > 1:
+            items = items[0::2] if i % 2 == 0 else items[1::2]
+            i //= 2
+        return items[0] if items else 0
+    for i, v in enumerate(vals):
+        assert (get(chunks, i // CH) >> (b * (i % CH))) % (1 << b) == v
+    return build(chunks)
+
+
+def tcert(C):
+    nL, nR, kL, kR = C['nL'], C['nR'], C['kL'], C['kR']
+    flat = {nm: [y for x in C[nm] for y in x] for nm in ('dL', 'dR', 'pL', 'iL', 'pR', 'iR')}
+    for nm in ('vL', 'vR'):
+        flat[nm] = [y for row in C[nm] for x in row for y in x]
+    flat['st'] = [y for row in C['st'] for x in row for y in x]
+    flat['tab'] = [C['tab'][q][s][li][r][a][bb] for q in range(4) for s in range(2) for li in range(nL)
+                   for r in range(nR) for a in range(kL) for bb in range(kR)]
+    b = max(1, max(max(v) if v else 0 for v in flat.values()).bit_length())
+    head = '{ b := %d, ch := %d, qn := 4, nL := %d, nR := %d, kL := %d, kR := %d, wm := %d, gm := %d' % (
+        b, CH, nL, nR, kL, kR, C['wm'], C['gm'])
+    return head + ''.join(',\n    %s := %s' % (k, tree(flat[k], b)) for k in
+                          ('dL', 'dR', 'pL', 'iL', 'pR', 'iR', 'vL', 'vR', 'st', 'tab')) + ' }', b
+
+
+def main(argv):
+    outdir, mod, closed, table_file, base = argv[1:6]
+    want = [int(x) for x in argv[6:]]
+    rows = {}
+    for line in open(table_file):
+        x = line.split()
+        if len(x) >= 2:
+            rows[int(x[0])] = (os.path.join(base, x[1]), len(x) >= 3 and x[2] == 'm',
+                               tuple(int(ch) for ch in x[3]) if len(x) >= 4 else (0, 1, 2, 3))
+    os.makedirs(outdir, exist_ok=True)
+    done = []
+    for code in want:
+        if code not in rows:
+            print('no table row', code)
+            continue
+        path, flip, perm = rows[code]
+        c0 = G.load(path)
+        U = G.decode(code)
+        C = None if c0 is None else G.complete(U, K.mirror(c0, flip, perm))
+        if C is None or not G.valid(U, C):
+            print('skipped (not valid)', code, path)
+            continue
+        fields = [(code >> (5 * (7 - i))) & 31 for i in range(8)]
+        txt, b = tcert(C)
+        nL, nR = C['nL'], C['nR']
+        tab = 'tableOf %s' % fields
+        nm = 'T%d' % code
+        # strips along the longer side, about CELLS cells (pairs of summaries) each
+        along_r = nR >= nL
+        long, short = (nR, nL) if along_r else (nL, nR)
+        step = max(1, CELLS // short)
+        cuts = list(range(0, long, step)) + [long]
+        box = (lambda lo, n: '%s.C.Box 1 (%s) 0 %d %d %d' % (nm, tab, nL, lo, n)) if along_r else (
+            lambda lo, n: '%s.C.Box 1 (%s) %d %d 0 %d' % (nm, tab, lo, n, nR))
+        head = ['namespace URTM.Cover.Exc',
+                'open URTM URTM.TwoState URTM.Meta URTM.Spec URTM.Drift URTM.Strata URTM.Refine URTM.Weighted URTM.Ghost',
+                'open URTM.Cover', '', 'set_option maxHeartbeats 0', 'set_option maxRecDepth 1000000',
+                'set_option Elab.async false', '']
+        sub = os.path.join(outdir, nm)
+        os.makedirs(sub, exist_ok=True)
+        # C.lean: the certificate and the conditions on the two automata
+        src = ['import URTMMeta.TPack', 'import URTMMeta.Code42', ''] + head + [
+            '/-- generated by mktexc.py from %s (%s, states renamed by %s) -/' % (
+                os.path.relpath(path, base), 'mirrored' if flip else 'not mirrored', ''.join(map(str, perm))),
+            'def %s.C : TCert :=\n  %s' % (nm, txt), '',
+            'theorem %s.aL : GAutOk %s.C.nL %s.C.kL %s.C.δL %s.C.PL %s.C.IL %s.C.wL %s.C.wm := by decide +kernel'
+            % ((nm,) * 8),
+            'theorem %s.aR : GAutOk %s.C.nR %s.C.kR %s.C.δR %s.C.PR %s.C.IR %s.C.wR %s.C.wm := by decide +kernel'
+            % ((nm,) * 8), '', 'end URTM.Cover.Exc', '']
+        open(os.path.join(sub, 'C.lean'), 'w').write('\n'.join(src))
+        # B<k>.lean: PER strips each
+        nstrip = len(cuts) - 1
+        parts = [list(range(k, min(k + PER, nstrip))) for k in range(0, nstrip, PER)]
+        for pi, ks in enumerate(parts):
+            src = ['import %s.%s.C' % (mod, nm), ''] + head
+            for k in ks:
+                src.append('theorem %s.b%d : %s := by decide +kernel' % (nm, k, box(cuts[k], cuts[k + 1] - cuts[k])))
+            src += ['', 'end URTM.Cover.Exc', '']
+            open(os.path.join(sub, 'B%d.lean' % pi), 'w').write('\n'.join(src))
+        # J.lean: the joins and the theorem
+        src = ['import %s.%s.B%d' % (mod, nm, pi) for pi in range(len(parts))] + [''] + head
+        join = 'TCert.box_joinR' if along_r else 'TCert.box_joinL'
+        last = '%s.b0' % nm
+        for k in range(1, nstrip):
+            src.append('theorem %s.j%d : %s := %s %s %s.b%d' % (nm, k, box(0, cuts[k + 1]), join, last, nm, k))
+            last = '%s.j%d' % (nm, k)
+        src += ['', 'theorem d%d : DecOn 1 (%s) :=' % (code, tab),
+                '  decOn_tcert_box (C := %s.C) (by decide +kernel) %s.aL %s.aR (by decide +kernel) %s' % (
+                    nm, nm, nm, last), '', 'end URTM.Cover.Exc', '',
+                '#print axioms URTM.Cover.Exc.d%d' % code, '']
+        open(os.path.join(sub, 'J.lean'), 'w').write('\n'.join(src))
+        print('written', code, 'nL', C['nL'], 'nR', C['nR'], 'b', b, 'wm', C['wm'], 'gm', C['gm'])
+        done.append(code)
+    open(os.path.join(outdir, 'All.lean'), 'w').write(''.join('import %s.T%d.J\n' % (mod, c) for c in sorted(done)))
+    open(closed, 'w').write(''.join('%d\n' % c for c in sorted(done)))
+    print('theorems', len(done))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))

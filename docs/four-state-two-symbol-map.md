@@ -1,5 +1,11 @@
 # A map of four-state, two-symbol reversible Turing machines
 
+> **Update of 2026-12-27.** This repository now contains a proof that no such
+> machine is universal in the sense of `IsUTMStrict`; see
+> [four-state-two-symbol-proof.md](four-state-two-symbol-proof.md). The text
+> below is the note of 2026-12-17, unchanged. Its statements about open or
+> undecided cases describe the state of this repository at that time.
+
 This note records which four-state, two-symbol reversible Turing machines
 (RTMs) are excluded from being universal by the theorems of this package, and
 what is known by computation about the others. **It does not claim that no
